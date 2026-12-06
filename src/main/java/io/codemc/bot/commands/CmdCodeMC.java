@@ -24,7 +24,7 @@ import io.codemc.api.database.DatabaseAPI;
 import io.codemc.api.database.User;
 import io.codemc.api.jenkins.JenkinsAPI;
 import io.codemc.api.jenkins.JenkinsJob;
-import io.codemc.api.nexus.NexusAPI;
+import io.codemc.api.reposilite.ReposiliteAPI;
 import io.codemc.bot.CodeMCBot;
 import io.codemc.bot.utils.APIUtil;
 import io.codemc.bot.utils.CommandUtil;
@@ -74,7 +74,7 @@ public class CmdCodeMC extends BotCommand {
 
         this.children = new SlashCommand[]{
                 new Jenkins(bot),
-                new Nexus(bot),
+                new Repository(bot),
                 new Remove(bot),
                 new Validate(bot),
                 new Link(bot),
@@ -162,13 +162,13 @@ public class CmdCodeMC extends BotCommand {
     }
 
     @VisibleForTesting
-    static class Nexus extends BotCommand {
+    static class Repository extends BotCommand {
 
-        public Nexus(CodeMCBot bot) {
+        public Repository(CodeMCBot bot) {
             super(bot);
 
-            this.name = "nexus";
-            this.help = "Fetch information about the Nexus Service.";
+            this.name = "repository";
+            this.help = "Fetch information about a Maven Repository.";
 
             this.options = List.of(
                     new OptionData(OptionType.STRING, "user", "The user that owns the repository.").setRequired(true)
@@ -190,7 +190,7 @@ public class CmdCodeMC extends BotCommand {
 
             MessageEmbed embed = createInfoEmbed(user);
             if (embed == null) {
-                CommandUtil.EmbedReply.from(hook).error("Failed to fetch Nexus Repository Info!").send();
+                CommandUtil.EmbedReply.from(hook).error("Failed to fetch the Maven Repository Info!").send();
                 return;
             }
 
@@ -199,20 +199,21 @@ public class CmdCodeMC extends BotCommand {
 
         @VisibleForTesting
         MessageEmbed createInfoEmbed(String user) {
-            String nexusUrl = bot.getConfigHandler().getString("nexus", "url");
+            String repositoryUrl = bot.getConfigHandler().getString("reposilite", "url");
             String repository = user.toLowerCase();
 
-            JsonObject info = NexusAPI.getNexusRepository(repository);
+            JsonObject info = ReposiliteAPI.getReposiliteRepository(repository);
             if (info == null) return null;
 
-            String format = ((JsonPrimitive) info.get("format")).getContent();
-            String type = ((JsonPrimitive) info.get("type")).getContent();
+            String visibility = ((JsonPrimitive) info.get("visibility")).getContent();
+            String redeployment = ((JsonPrimitive) info.get("redeployment")).getContent();
 
             return CommandUtil.getEmbed()
-                    .setTitle(user, nexusUrl + "/#browse/browse:" + repository)
-                    .setDescription("Information about the Nexus Repository.")
-                    .addField("Format", format, true)
-                    .addField("Type", type, true)
+                    .setTitle(user, repositoryUrl + "/#/" + repository)
+                    .setDescription("Information about the Maven Repository.")
+                    .addField("URL", repositoryUrl + "/repository/" + repository + "/", false)
+                    .addField("Visibility", visibility, true)
+                    .addField("Redeployment", redeployment, true)
                     .setTimestamp(Instant.now())
                     .build();
         }
@@ -230,7 +231,7 @@ public class CmdCodeMC extends BotCommand {
             this.allowedRoles = bot.getConfigHandler().getLongList("allowed_roles", "commands", "codemc");
 
             this.options = List.of(
-                    new OptionData(OptionType.STRING, "username", "The Jenkins/Nexus username of the user.").setRequired(true)
+                    new OptionData(OptionType.STRING, "username", "The Jenkins/Repository username of the user.").setRequired(true)
             );
         }
 
@@ -248,7 +249,7 @@ public class CmdCodeMC extends BotCommand {
 
             DatabaseAPI.removeUser(username);
             JenkinsAPI.deleteUser(username);
-            NexusAPI.deleteNexus(username);
+            ReposiliteAPI.deleteReposilite(username);
 
             if (dbUser == null) {
                 CommandUtil.EmbedReply.from(hook).success("Successfully removed " + username + " from the CodeMC Services!").send();
@@ -369,14 +370,18 @@ public class CmdCodeMC extends BotCommand {
             JenkinsAPI.checkUserConfig(username);
             JenkinsAPI.checkCredentials(username, password);
 
-            JsonObject info = NexusAPI.getNexusRepository(username);
-            if (info == null || info.isEmpty()) {
-                success &= APIUtil.createNexus(hook, username, password);
+            if (!ReposiliteAPI.exists(username)) {
+                success &= APIUtil.createRepository(hook, username, password);
 
                 if (!noJenkins)
                     success &= JenkinsAPI.changeJenkinsPassword(username, password);
-            } else {
-                success &= NexusAPI.validatePrivileges(username);
+            } else if (noJenkins) {
+                // The new Jenkins credential has the new password: the token must match it.
+                success &= ReposiliteAPI.changeReposilitePassword(username, password);
+            } else if (!ReposiliteAPI.validateToken(username)) {
+                // A token's routes can only be rewritten with its secret: issue a new password.
+                success &= ReposiliteAPI.changeReposilitePassword(username, password);
+                success &= JenkinsAPI.changeJenkinsPassword(username, password);
             }
 
             count.incrementAndGet();
@@ -391,7 +396,7 @@ public class CmdCodeMC extends BotCommand {
             super(bot);
 
             this.name = "my-status";
-            this.help = "Checks the status of your CodeMC Jenkins and Nexus accounts.";
+            this.help = "Checks the status of your CodeMC Jenkins and Maven Repository accounts.";
             this.aliases = new String[]{"mystatus"};
 
             List<Long> roles = new ArrayList<>();
@@ -414,7 +419,7 @@ public class CmdCodeMC extends BotCommand {
                     .orElse(null);
 
             if (username == null) {
-                CommandUtil.EmbedReply.from(hook).error("You are not linked to any Jenkins/Nexus accounts!").send();
+                CommandUtil.EmbedReply.from(hook).error("You are not linked to any Jenkins/Repository accounts!").send();
                 return;
             }
 
@@ -429,15 +434,15 @@ public class CmdCodeMC extends BotCommand {
         MessageEmbed build(String username) {
             try {
                 int totalUsers = JenkinsAPI.getAllJenkinsUsers().size();
-                int totalRepositories = NexusAPI.getRepositories().size();
+                int totalRepositories = ReposiliteAPI.getRepositories().size();
 
                 String jenkinsUrl = bot.getConfigHandler().getString("jenkins", "url");
-                String nexusUrl = bot.getConfigHandler().getString("nexus", "url");
+                String repositoryUrl = bot.getConfigHandler().getString("reposilite", "url");
 
 
                 EmbedBuilder embed = CommandUtil.getEmbed()
                         .setTitle("CodeMC Account Status for " + username)
-                        .setDescription("Total Jenkins Users: " + totalUsers + "\nTotal Nexus Repositories: " + totalRepositories)
+                        .setDescription("Total Jenkins Users: " + totalUsers + "\nTotal Maven Repositories: " + totalRepositories)
                         .setTimestamp(Instant.now());
 
                 boolean jenkinsExists = JenkinsAPI.existsUser(username);
@@ -452,38 +457,31 @@ public class CmdCodeMC extends BotCommand {
                     }
 
                     if (config.contains("<id>nexus-repository</id>")) {
-                        embed.addField("Jenkins Nexus Credentials", "Nexus Repository Credentials Added", true);
+                        embed.addField("Jenkins Repository Credentials", "Maven Repository Credentials Added", true);
                     } else {
-                        embed.addField("Jenkins Nexus Credentials", MarkdownUtil.underline("Nexus Repository Not Linked"), true);
+                        embed.addField("Jenkins Repository Credentials", MarkdownUtil.underline("Maven Repository Not Linked"), true);
                     }
                 } else {
                     embed.addField("Jenkins Account", MarkdownUtil.underline("Does Not Exist"), true);
                 }
 
-                JsonObject nexusInfo = NexusAPI.getNexusRepository(username);
-                boolean nexusExists = nexusInfo != null && !nexusInfo.isEmpty();
+                JsonObject repositoryInfo = ReposiliteAPI.getReposiliteRepository(username);
+                if (repositoryInfo != null) {
+                    embed.addField("Maven Repository", repositoryUrl + "/repository/" + username.toLowerCase() + "/", true);
 
-                if (nexusExists) {
-                    embed.addField("Nexus Repository", nexusUrl + "/#browse/browse:" + username.toLowerCase(), true);
+                    JsonObject token = ReposiliteAPI.getReposiliteToken(username);
+                    if (token != null) {
+                        String routes = ReposiliteAPI.routes(token).entrySet()
+                                .stream()
+                                .map(route -> route.getKey() + " (" + String.join("", new java.util.TreeSet<>(route.getValue())) + ")")
+                                .collect(Collectors.joining("\n- ", "- ", ""));
 
-                    JsonObject user = NexusAPI.getNexusUser(username.toLowerCase());
-                    String userId = ((JsonPrimitive) user.get("userId")).getContent();
-                    String roles = ((JsonArray) user.get("roles"))
-                            .stream()
-                            .map(role -> ((JsonPrimitive) role).getContent())
-                            .collect(Collectors.joining("\n- ", "- ", ""));
-
-                    embed.addField("Nexus User ID", userId, true);
-                    embed.addField("Nexus Roles", roles, false);
-
-                    JsonObject role = NexusAPI.getNexusRole(username.toLowerCase());
-                    String privileges = ((JsonArray) role.get("privileges"))
-                            .stream()
-                            .map(priv -> ((JsonPrimitive) priv).getContent())
-                            .collect(Collectors.joining("\n- ", "- ", ""));
-
-                    embed.addField("Nexus Privileges", privileges, false);
-                } else embed.addField("Nexus Repository", MarkdownUtil.underline("Does Not Exist"), true);
+                        embed.addField("Repository Token", ((JsonPrimitive) token.get("name")).getContent(), true);
+                        embed.addField("Token Access", routes, false);
+                        if (!ReposiliteAPI.validateToken(username))
+                            embed.addField("Token Status", MarkdownUtil.underline("Cannot write its repository: use /codemc change-password"), false);
+                    } else embed.addField("Repository Token", MarkdownUtil.underline("Does Not Exist"), true);
+                } else embed.addField("Maven Repository", MarkdownUtil.underline("Does Not Exist"), true);
 
                 return embed.build();
             } catch (Exception e) {
@@ -555,7 +553,7 @@ public class CmdCodeMC extends BotCommand {
             Map<String, String> commands = Map.of(
                     "/codemc help", "Displays this help message.",
                     "/codemc jenkins", "Fetch information about a Jenkins Author.",
-                    "/codemc nexus", "Fetch information about a Nexus Repository."
+                    "/codemc repository", "Fetch information about a Maven Repository."
             );
 
             for (Map.Entry<String, String> entry : commands.entrySet()) {
@@ -570,8 +568,8 @@ public class CmdCodeMC extends BotCommand {
             builder.addBlankField(false);
 
             Map<String, String> commands = Map.of(
-                    "/codemc my-status", "Check the status of your CodeMC Jenkins and Nexus accounts. This will usually report any issues with your accounts, and will help administrators with diagnosing issues.",
-                    "/codemc change-password", "Regenerates your Nexus Credentials. Useful if you suspect they have been compromised, or if they are not working."
+                    "/codemc my-status", "Check the status of your CodeMC Jenkins and Maven Repository accounts. This will usually report any issues with your accounts, and will help administrators with diagnosing issues.",
+                    "/codemc change-password", "Regenerates your Maven Repository Credentials. Useful if you suspect they have been compromised, or if they are not working."
             );
 
             for (Map.Entry<String, String> entry : commands.entrySet()) {
@@ -604,10 +602,10 @@ public class CmdCodeMC extends BotCommand {
             Map<String, String> commands = Map.of(
                     "/codemc validate", "Performs a validation check on all or a specific user's existing jenkins credentials. Useful for regenerating credentials for a user.",
                     "/codemc remove", "Removes a user from the CodeMC Services, and revokes their Author role.",
-                    "/codemc link", "Links a Discord User to a Jenkins/Nexus User. If it currently exists, it will be overridden.",
-                    "/codemc unlink", "Unlinks a discord user from their Jenkins/Nexus account.",
-                    "/codemc createuser", "Creates a new user in the Jenkins/Nexus services. Useful if user configuration is corrupted and recreation is necesssary. You can specify a user to link it to.",
-                    "/codemc deluser", "Deletes a user in the Jenkins/Nexus services. Useful if user configuration is corrupted and recreation is necesssary. Does not affect discord roles."
+                    "/codemc link", "Links a Discord User to a Jenkins/Repository User. If it currently exists, it will be overridden.",
+                    "/codemc unlink", "Unlinks a discord user from their Jenkins/Repository account.",
+                    "/codemc createuser", "Creates a new user in the Jenkins/Repository services. Useful if user configuration is corrupted and recreation is necesssary. You can specify a user to link it to.",
+                    "/codemc deluser", "Deletes a user in the Jenkins/Repository services. Useful if user configuration is corrupted and recreation is necesssary. Does not affect discord roles."
             );
 
             for (Map.Entry<String, String> entry : commands.entrySet()) {
@@ -625,7 +623,7 @@ public class CmdCodeMC extends BotCommand {
             super(bot);
 
             this.name = "link";
-            this.help = "Links a Discord User to a Jenkins/Nexus User. If it currently exists, it will be overridden.";
+            this.help = "Links a Discord User to a Jenkins/Repository User. If it currently exists, it will be overridden.";
 
             this.allowedRoles = bot.getConfigHandler().getLongList("allowed_roles", "commands", "codemc");
 
@@ -679,7 +677,7 @@ public class CmdCodeMC extends BotCommand {
             super(bot);
 
             this.name = "unlink";
-            this.help = "Unlinks a discord user from their Jenkins/Nexus account.";
+            this.help = "Unlinks a discord user from their Jenkins/Repository account.";
 
             this.allowedRoles = bot.getConfigHandler().getLongList("allowed_roles", "commands", "codemc");
 
@@ -711,14 +709,14 @@ public class CmdCodeMC extends BotCommand {
             
             if (username == null) {
                 if (userTarget == null)
-                    CommandUtil.EmbedReply.from(hook).error("The user is not linked to any Jenkins/Nexus account!").send();
+                    CommandUtil.EmbedReply.from(hook).error("The user is not linked to any Jenkins/Repository account!").send();
                 else
-                    CommandUtil.EmbedReply.from(hook).error("The user is not linked to the specified Jenkins/Nexus account!").send();
+                    CommandUtil.EmbedReply.from(hook).error("The user is not linked to the specified Jenkins/Repository account!").send();
                 return;
             }
 
             DatabaseAPI.removeUser(username);
-            CommandUtil.EmbedReply.from(hook).success("Unlinked Discord User " + target.getUser().getEffectiveName() + " from their Jenkins/Nexus account!").send();
+            CommandUtil.EmbedReply.from(hook).success("Unlinked Discord User " + target.getUser().getEffectiveName() + " from their Jenkins/Repository account!").send();
 
         }
     }
@@ -730,7 +728,7 @@ public class CmdCodeMC extends BotCommand {
             super(bot);
 
             this.name = "change-password";
-            this.help = "Regenerates your Nexus Credentials.";
+            this.help = "Regenerates your Maven Repository Credentials.";
 
             this.options = List.of(
                 new OptionData(OptionType.STRING, "username", "The name of the account to regenerate, if you have multiple. Defaults to the first one found.").setRequired(false)
@@ -765,9 +763,9 @@ public class CmdCodeMC extends BotCommand {
 
             if (username == null) {
                 if (target == null)
-                    CommandUtil.EmbedReply.from(hook).error("You are not linked to any Jenkins/Nexus accounts!").send();
+                    CommandUtil.EmbedReply.from(hook).error("You are not linked to any Jenkins/Repository accounts!").send();
                 else
-                    CommandUtil.EmbedReply.from(hook).error("You are not linked to the specified Jenkins/Nexus account!").send();
+                    CommandUtil.EmbedReply.from(hook).error("You are not linked to the specified Jenkins/Repository account!").send();
                 return;
             }
 
@@ -779,7 +777,7 @@ public class CmdCodeMC extends BotCommand {
             String password = APIUtil.newPassword();
             boolean success = APIUtil.changePassword(hook, username, password);
             if (!success) {
-                CommandUtil.EmbedReply.from(hook).error("Failed to regenerate your Nexus Credentials!").send();
+                CommandUtil.EmbedReply.from(hook).error("Failed to regenerate your Maven Repository Credentials!").send();
                 return;
             }
 
@@ -796,7 +794,7 @@ public class CmdCodeMC extends BotCommand {
             super(bot);
 
             this.name = "createuser";
-            this.help = "Creates a new user in the Jenkins/Nexus services.";
+            this.help = "Creates a new user in the Jenkins/Repository services.";
 
             this.allowedRoles = bot.getConfigHandler().getLongList("allowed_roles", "commands", "codemc");
 
@@ -856,10 +854,10 @@ public class CmdCodeMC extends BotCommand {
             String password = APIUtil.newPassword();
             DatabaseAPI.addUser(username, target.getIdLong());
             JenkinsAPI.createJenkinsUser(username, password, APIUtil.isGroup(username));
-            APIUtil.createNexus(hook, username, password);
+            APIUtil.createRepository(hook, username, password);
 
             CommandUtil.EmbedReply.from(hook).success("Successfully created user " + username + " and linked it to " + target.getUser().getEffectiveName() + "!").send();
-            LOGGER.info("Created user '{}' in the Jenkins/Nexus services.", username);
+            LOGGER.info("Created user '{}' in the Jenkins/Repository services.", username);
         }
     }
 
@@ -870,7 +868,7 @@ public class CmdCodeMC extends BotCommand {
             super(bot);
 
             this.name = "deluser";
-            this.help = "Deletes a user in the Jenkins/Nexus services. Does not affect discord roles.";
+            this.help = "Deletes a user in the Jenkins/Repository services. Does not affect discord roles.";
 
             this.allowedRoles = bot.getConfigHandler().getLongList("allowed_roles", "commands", "codemc");
 
@@ -898,10 +896,10 @@ public class CmdCodeMC extends BotCommand {
 
             DatabaseAPI.removeUser(username);
             JenkinsAPI.deleteUser(username);
-            NexusAPI.deleteNexus(username);
+            ReposiliteAPI.deleteReposilite(username);
 
             CommandUtil.EmbedReply.from(hook).success("Successfully deleted user " + username + "!").send();
-            LOGGER.info("Deleted user '{}' from the Jenkins/Nexus services.", username);
+            LOGGER.info("Deleted user '{}' from the Jenkins/Repository services.", username);
         }
     }
 }

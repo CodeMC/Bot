@@ -67,10 +67,10 @@
     "username": "admin",
     "token": "api_token"
   },
-  "nexus": {
+  "reposilite": {
     "url": "https://repo.codemc.io",
-    "username": "admin",
-    "password": "password"
+    "token": "codemc-bot",
+    "secret": "secret"
   },
   "database": {
     "service": "mariadb",

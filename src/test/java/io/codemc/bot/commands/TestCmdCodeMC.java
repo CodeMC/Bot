@@ -3,7 +3,7 @@ package io.codemc.bot.commands;
 import com.jagrosh.jdautilities.command.SlashCommandEvent;
 import io.codemc.api.database.DatabaseAPI;
 import io.codemc.api.jenkins.JenkinsAPI;
-import io.codemc.api.nexus.NexusAPI;
+import io.codemc.api.reposilite.ReposiliteAPI;
 import io.codemc.bot.MockCodeMCBot;
 import io.codemc.bot.MockJDA;
 import io.codemc.bot.commands.CmdCodeMC.*;
@@ -68,22 +68,24 @@ public class TestCmdCodeMC {
     }
 
     @Test
-    @DisplayName("Test /codemc nexus")
-    public void testNexus() {
-        Nexus nexus = (Nexus) command.getChildren()[1];
+    @DisplayName("Test /codemc repository")
+    public void testRepository() {
+        Repository repository = (Repository) command.getChildren()[1];
 
-        assertEquals("nexus", nexus.getName());
-        assertFalse(nexus.getHelp().isEmpty());
-        assertEquals(1, nexus.getOptions().size());
+        assertEquals("repository", repository.getName());
+        assertFalse(repository.getHelp().isEmpty());
+        assertEquals(1, repository.getOptions().size());
 
-        TestCommandListener listener = new TestCommandListener(nexus);
-        
-        MockJDA.assertSlashCommandEvent(listener, Map.of("user", "CodeMC"), nexus.createInfoEmbed("CodeMC"));
-    
+        TestCommandListener listener = new TestCommandListener(repository);
+
+        assertTrue(ReposiliteAPI.createReposilite("TestRepository", "1234"));
+        MockJDA.assertSlashCommandEvent(listener, Map.of("user", "TestRepository"), repository.createInfoEmbed("TestRepository"));
+        assertTrue(ReposiliteAPI.deleteReposilite("TestRepository"));
+
         MockJDA.assertSlashCommandEvent(listener, Map.of(), CommandUtil.embedError("Invalid Username provided!"));
         MockJDA.assertSlashCommandEvent(listener, Map.of("user", ""), CommandUtil.embedError("Invalid Username provided!"));
-        
-        MockJDA.assertSlashCommandEvent(listener, Map.of("user", "Inexistent"), CommandUtil.embedError("Failed to fetch Nexus Repository Info!"));
+
+        MockJDA.assertSlashCommandEvent(listener, Map.of("user", "Inexistent"), CommandUtil.embedError("Failed to fetch the Maven Repository Info!"));
     }
 
     @Test
@@ -99,15 +101,15 @@ public class TestCmdCodeMC {
         TestCommandListener listener = new TestCommandListener(remove);
 
         JenkinsAPI.createJenkinsUser("TestRemove", "1234");
-        NexusAPI.createNexus("TestRemove", "1234");
+        ReposiliteAPI.createReposilite("TestRemove", "1234");
 
         assertTrue(JenkinsAPI.existsUser("TestRemove"));
-        assertTrue(NexusAPI.exists("TestRemove"));
+        assertTrue(ReposiliteAPI.exists("TestRemove"));
 
         MockJDA.assertSlashCommandEvent(listener, Map.of("username", "TestRemove"), CommandUtil.embedSuccess("Successfully removed TestRemove from the CodeMC Services!"));
 
         assertFalse(JenkinsAPI.existsUser("TestRemove"));
-        assertFalse(NexusAPI.exists("TestRemove"));
+        assertFalse(ReposiliteAPI.exists("TestRemove"));
 
         MockCodeMCBot.INSTANCE.delete("TestRemove2");
         DatabaseAPI.removeUser("TestRemove2");
@@ -115,18 +117,18 @@ public class TestCmdCodeMC {
         MockJDA.GUILD.addRoleToMember(m1, MockJDA.AUTHOR);
 
         JenkinsAPI.createJenkinsUser("TestRemove2", "5678");
-        NexusAPI.createNexus("TestRemove2", "5678");
+        ReposiliteAPI.createReposilite("TestRemove2", "5678");
         DatabaseAPI.addUser("TestRemove2", m1.getIdLong());
 
         assertTrue(JenkinsAPI.existsUser("TestRemove2"));
-        assertTrue(NexusAPI.exists("TestRemove2"));
+        assertTrue(ReposiliteAPI.exists("TestRemove2"));
         assertNotNull(DatabaseAPI.getUser("TestRemove2"));
         assertEquals(m1.getIdLong(), DatabaseAPI.getUser("TestRemove2").getDiscord());
 
         MockJDA.assertSlashCommandEvent(listener, Map.of("username", "TestRemove2"), CommandUtil.embedSuccess("Revoked Author Status from TestRemove2!"));
 
         assertFalse(JenkinsAPI.existsUser("TestRemove2"));
-        assertFalse(NexusAPI.exists("TestRemove2"));
+        assertFalse(ReposiliteAPI.exists("TestRemove2"));
         assertNull(DatabaseAPI.getUser("TestRemove2"));
         
         MockJDA.assertSlashCommandEvent(listener, Map.of(), CommandUtil.embedError("Invalid Jenkins User provided!"));
@@ -135,31 +137,31 @@ public class TestCmdCodeMC {
         Member m2 = MockJDA.mockMember("TestRemove3");
 
         JenkinsAPI.createJenkinsUser("TestRemove3", "1234");
-        NexusAPI.createNexus("TestRemove3", "1234");
+        ReposiliteAPI.createReposilite("TestRemove3", "1234");
         DatabaseAPI.addUser("TestRemove3", m2.getIdLong());
 
         assertTrue(JenkinsAPI.existsUser("TestRemove3"));
-        assertTrue(NexusAPI.exists("TestRemove3"));
+        assertTrue(ReposiliteAPI.exists("TestRemove3"));
         assertNotNull(DatabaseAPI.getUser("TestRemove3"));
 
         MockJDA.assertSlashCommandEvent(listener, Map.of("username", "TestRemove3"), CommandUtil.embedError("User was deleted, but is not an Author!"));
 
         assertFalse(JenkinsAPI.existsUser("TestRemove3"));
-        assertFalse(NexusAPI.exists("TestRemove3"));
+        assertFalse(ReposiliteAPI.exists("TestRemove3"));
         assertNull(DatabaseAPI.getUser("TestRemove3"));
 
         JenkinsAPI.createJenkinsUser("TestRemove4", "1234");
-        NexusAPI.createNexus("TestRemove4", "1234");
+        ReposiliteAPI.createReposilite("TestRemove4", "1234");
         DatabaseAPI.addUser("TestRemove4", -10L);
 
         assertTrue(JenkinsAPI.existsUser("TestRemove4"));
-        assertTrue(NexusAPI.exists("TestRemove4"));
+        assertTrue(ReposiliteAPI.exists("TestRemove4"));
         assertNotNull(DatabaseAPI.getUser("TestRemove4"));
 
         MockJDA.assertSlashCommandEvent(listener, Map.of("username", "TestRemove4"), CommandUtil.embedSuccess("Successfully removed TestRemove4 from the CodeMC Services!"));
 
         assertFalse(JenkinsAPI.existsUser("TestRemove4"));
-        assertFalse(NexusAPI.exists("TestRemove4"));
+        assertFalse(ReposiliteAPI.exists("TestRemove4"));
         assertNull(DatabaseAPI.getUser("TestRemove4"));
     }
 
@@ -180,26 +182,26 @@ public class TestCmdCodeMC {
         JenkinsAPI.createJenkinsUser("TestValidate_1", "1234");
 
         assertTrue(JenkinsAPI.existsUser("TestValidate_1"));
-        assertFalse(NexusAPI.exists("TestValidate_1"));
+        assertFalse(ReposiliteAPI.exists("TestValidate_1"));
 
         MockJDA.assertSlashCommandEvent(listener, Map.of("username", "TestValidate_1"), CommandUtil.embedSuccess("Successfully validated 1 User(s)"));
 
         assertTrue(JenkinsAPI.existsUser("TestValidate_1"));
-        assertTrue(NexusAPI.exists("TestValidate_1"));
+        assertTrue(ReposiliteAPI.exists("TestValidate_1"));
 
         MockCodeMCBot.INSTANCE.delete("TestValidate_1");
 
         // Test One - Nexus Only
 
-        NexusAPI.createNexus("TestValidate_2", "1234");
+        ReposiliteAPI.createReposilite("TestValidate_2", "1234");
 
         assertFalse(JenkinsAPI.existsUser("TestValidate_2"));
-        assertTrue(NexusAPI.exists("TestValidate_2"));
+        assertTrue(ReposiliteAPI.exists("TestValidate_2"));
 
         MockJDA.assertSlashCommandEvent(listener, Map.of("username", "TestValidate_2"), CommandUtil.embedSuccess("Successfully validated 1 User(s)"));
 
         assertTrue(JenkinsAPI.existsUser("TestValidate_2"));
-        assertTrue(NexusAPI.exists("TestValidate_2"));
+        assertTrue(ReposiliteAPI.exists("TestValidate_2"));
 
         MockCodeMCBot.INSTANCE.delete("TestValidate_2");
 
@@ -212,9 +214,9 @@ public class TestCmdCodeMC {
         assertTrue(JenkinsAPI.existsUser("TestValidate_30"));
         assertTrue(JenkinsAPI.existsUser("TestValidate_31"));
         assertTrue(JenkinsAPI.existsUser("TestValidate_32"));
-        assertFalse(NexusAPI.exists("TestValidate_30"));
-        assertFalse(NexusAPI.exists("TestValidate_31"));
-        assertFalse(NexusAPI.exists("TestValidate_32"));
+        assertFalse(ReposiliteAPI.exists("TestValidate_30"));
+        assertFalse(ReposiliteAPI.exists("TestValidate_31"));
+        assertFalse(ReposiliteAPI.exists("TestValidate_32"));
 
         int size1 = JenkinsAPI.getAllJenkinsUsers().size();
         MockJDA.assertSlashCommandEvent(listener, Map.of(), CommandUtil.embedSuccess("Successfully validated " + size1 + " User(s)"));
@@ -222,9 +224,9 @@ public class TestCmdCodeMC {
         assertTrue(JenkinsAPI.existsUser("TestValidate_30"));
         assertTrue(JenkinsAPI.existsUser("TestValidate_31"));
         assertTrue(JenkinsAPI.existsUser("TestValidate_32"));
-        assertTrue(NexusAPI.exists("TestValidate_30"));
-        assertTrue(NexusAPI.exists("TestValidate_31"));
-        assertTrue(NexusAPI.exists("TestValidate_32"));
+        assertTrue(ReposiliteAPI.exists("TestValidate_30"));
+        assertTrue(ReposiliteAPI.exists("TestValidate_31"));
+        assertTrue(ReposiliteAPI.exists("TestValidate_32"));
 
         MockCodeMCBot.INSTANCE.delete("TestValidate_30");
         MockCodeMCBot.INSTANCE.delete("TestValidate_31");
@@ -301,11 +303,11 @@ public class TestCmdCodeMC {
         DatabaseAPI.addUser("TestUnlink", m1.getIdLong());
 
         assertNotNull(DatabaseAPI.getUser("TestUnlink"));
-        MockJDA.assertSlashCommandEvent(listener, Map.of("discord", m1), CommandUtil.embedSuccess("Unlinked Discord User TestUnlink from their Jenkins/Nexus account!"));
+        MockJDA.assertSlashCommandEvent(listener, Map.of("discord", m1), CommandUtil.embedSuccess("Unlinked Discord User TestUnlink from their Jenkins/Repository account!"));
         assertNull(DatabaseAPI.getUser("TestUnlink"));
 
         MockJDA.assertSlashCommandEvent(listener, Map.of(), CommandUtil.embedError("Invalid Discord User provided!"));
-        MockJDA.assertSlashCommandEvent(listener, Map.of("discord", m1), CommandUtil.embedError("The user is not linked to any Jenkins/Nexus account!"));
+        MockJDA.assertSlashCommandEvent(listener, Map.of("discord", m1), CommandUtil.embedError("The user is not linked to any Jenkins/Repository account!"));
     
         MockCodeMCBot.INSTANCE.delete("TestUnlink");
         DatabaseAPI.removeUser("TestUnlink");
@@ -322,7 +324,7 @@ public class TestCmdCodeMC {
 
         assertNotNull(DatabaseAPI.getUser("TestUnlink2"));
         assertNotNull(DatabaseAPI.getUser("TestUnlink3"));
-        MockJDA.assertSlashCommandEvent(listener, Map.of("discord", m2, "username", "TestUnlink3"),CommandUtil.embedSuccess("Unlinked Discord User TestUnlink2 from their Jenkins/Nexus account!"));
+        MockJDA.assertSlashCommandEvent(listener, Map.of("discord", m2, "username", "TestUnlink3"),CommandUtil.embedSuccess("Unlinked Discord User TestUnlink2 from their Jenkins/Repository account!"));
         assertNotNull(DatabaseAPI.getUser("TestUnlink2"));
         assertNull(DatabaseAPI.getUser("TestUnlink3"));
 
@@ -345,19 +347,19 @@ public class TestCmdCodeMC {
         TestCommandListener listener = new TestCommandListener(changePassword);
 
         JenkinsAPI.createJenkinsUser("Bot", "1234");
-        NexusAPI.createNexus("Bot", "1234");
+        ReposiliteAPI.createReposilite("Bot", "1234");
         DatabaseAPI.addUser("Bot", event.getMember().getIdLong());
 
         MockJDA.assertSlashCommandEvent(event, listener, CommandUtil.embedSuccess("Successfully changed your password!"));
 
         assertTrue(JenkinsAPI.deleteUser("Bot"));
-        assertTrue(NexusAPI.deleteNexus("Bot"));
+        assertTrue(ReposiliteAPI.deleteReposilite("Bot"));
 
         MockJDA.assertSlashCommandEvent(event, listener, CommandUtil.embedError("You do not have a Jenkins account!"));
 
         assertEquals(1, DatabaseAPI.removeUser("Bot"));
 
-        MockJDA.assertSlashCommandEvent(event, listener, CommandUtil.embedError("You are not linked to any Jenkins/Nexus accounts!"));
+        MockJDA.assertSlashCommandEvent(event, listener, CommandUtil.embedError("You are not linked to any Jenkins/Repository accounts!"));
 
         when(event.getMember().getRoles()).thenReturn(List.of());
 
@@ -413,14 +415,14 @@ public class TestCmdCodeMC {
         DatabaseAPI.addUser("TestDelUser", m1.getIdLong());
 
         assertTrue(JenkinsAPI.existsUser("TestDelUser"));
-        assertTrue(NexusAPI.exists("TestDelUser"));
+        assertTrue(ReposiliteAPI.exists("TestDelUser"));
         assertNotNull(DatabaseAPI.getUser("TestDelUser"));
         assertEquals(m1.getIdLong(), DatabaseAPI.getUser("TestDelUser").getDiscord());
 
         MockJDA.assertSlashCommandEvent(listener, Map.of("username", "TestDelUser"), CommandUtil.embedSuccess("Successfully deleted user TestDelUser!"));
 
         assertFalse(JenkinsAPI.existsUser("TestDelUser"));
-        assertFalse(NexusAPI.exists("TestDelUser"));
+        assertFalse(ReposiliteAPI.exists("TestDelUser"));
         assertNull(DatabaseAPI.getUser("TestDelUser"));
 
         MockJDA.assertSlashCommandEvent(listener, Map.of(), CommandUtil.embedError("Invalid Username provided!"));
@@ -444,7 +446,7 @@ public class TestCmdCodeMC {
         TestCommandListener listener = new TestCommandListener(status);
 
         JenkinsAPI.createJenkinsUser(username, "1234");
-        NexusAPI.createNexus(username, "1234");
+        ReposiliteAPI.createReposilite(username, "1234");
         DatabaseAPI.addUser(username, event.getMember().getIdLong());
 
         MockJDA.assertSlashCommandEvent(event, listener, status.build(username));
@@ -453,13 +455,13 @@ public class TestCmdCodeMC {
 
         MockJDA.assertSlashCommandEvent(event, listener, status.build(username));
 
-        assertTrue(NexusAPI.deleteNexus(username));
+        assertTrue(ReposiliteAPI.deleteReposilite(username));
 
         MockJDA.assertSlashCommandEvent(event, listener, status.build(username));
 
         assertEquals(1, DatabaseAPI.removeUser(username));
 
-        MockJDA.assertSlashCommandEvent(event, listener, CommandUtil.embedError("You are not linked to any Jenkins/Nexus accounts!"));
+        MockJDA.assertSlashCommandEvent(event, listener, CommandUtil.embedError("You are not linked to any Jenkins/Repository accounts!"));
     }
 
 }

@@ -70,10 +70,10 @@ jobs:
       - name: Stop Servers
         if: success() || failure()
         run: |
-          rm -rf /tmp/admin.password
+          rm -rf /tmp/admin.password /tmp/reposilite.secret
 
-          docker stop jenkins-rest nexus-rest mariadb
-          docker rm jenkins-rest nexus-rest mariadb 
+          docker stop jenkins-rest nexus-rest reposilite-rest mariadb
+          docker rm jenkins-rest nexus-rest reposilite-rest mariadb
           docker network rm codemc
       - name: Archive Test Reports
         if: success() || failure()

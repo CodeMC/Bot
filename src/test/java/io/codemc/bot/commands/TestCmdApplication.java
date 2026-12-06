@@ -2,7 +2,7 @@ package io.codemc.bot.commands;
 
 import io.codemc.api.database.DatabaseAPI;
 import io.codemc.api.jenkins.JenkinsAPI;
-import io.codemc.api.nexus.NexusAPI;
+import io.codemc.api.reposilite.ReposiliteAPI;
 import io.codemc.bot.MockCodeMCBot;
 import io.codemc.bot.MockJDA;
 import io.codemc.bot.commands.CmdApplication.Accept;
@@ -61,7 +61,7 @@ public class TestCmdApplication {
 
         assertFalse(CommandUtil.hasRole(member, List.of(AUTHOR.getIdLong())));
         assertFalse(JenkinsAPI.existsUser(username));
-        assertFalse(NexusAPI.exists(username));
+        assertFalse(ReposiliteAPI.exists(username));
         assertNull(DatabaseAPI.getUser(username));
 
         long id = MockJDA.assertSlashCommandEvent(listener, Map.of("id", message.getId()), (MessageEmbed[]) null);
@@ -86,7 +86,7 @@ public class TestCmdApplication {
 
         assertTrue(CommandUtil.hasRole(member, List.of(AUTHOR.getIdLong())));
         assertTrue(JenkinsAPI.existsUser(username));
-        assertTrue(NexusAPI.exists(username));
+        assertTrue(ReposiliteAPI.exists(username));
         assertNotNull(DatabaseAPI.getUser(username));
         assertEquals(member.getIdLong(), DatabaseAPI.getUser(username).getDiscord());
 
@@ -94,7 +94,7 @@ public class TestCmdApplication {
         MockJDA.assertSlashCommandEvent(listener, Map.of("id", "abcd"), CommandUtil.embedError("Invalid message ID!"));
 
         assertTrue(JenkinsAPI.deleteUser(username));
-        assertTrue(NexusAPI.deleteNexus(username));
+        assertTrue(ReposiliteAPI.deleteReposilite(username));
         assertEquals(1, DatabaseAPI.removeUser(username));
         assertEquals(1, DatabaseAPI.removeRequest(message.getIdLong()));
     }
@@ -120,7 +120,7 @@ public class TestCmdApplication {
 
         assertFalse(CommandUtil.hasRole(member, List.of(AUTHOR.getIdLong())));
         assertFalse(JenkinsAPI.existsUser(username));
-        assertFalse(NexusAPI.exists(username));
+        assertFalse(ReposiliteAPI.exists(username));
         assertNull(DatabaseAPI.getUser(username));
 
         long id = MockJDA.assertSlashCommandEvent(listener, Map.of("id", message.getId(), "reason", "Denied"), (MessageEmbed[]) null);
@@ -141,7 +141,7 @@ public class TestCmdApplication {
 
         assertFalse(CommandUtil.hasRole(member, List.of(AUTHOR.getIdLong())));
         assertFalse(JenkinsAPI.existsUser(username));
-        assertFalse(NexusAPI.exists(username));
+        assertFalse(ReposiliteAPI.exists(username));
         assertNull(DatabaseAPI.getUser(username));
     
         MockJDA.assertSlashCommandEvent(listener, Map.of(), CommandUtil.embedError("Message ID was not present!"));

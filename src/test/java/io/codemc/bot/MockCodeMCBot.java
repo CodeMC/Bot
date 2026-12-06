@@ -7,7 +7,7 @@ import java.nio.file.Files;
 import org.slf4j.LoggerFactory;
 
 import io.codemc.api.jenkins.JenkinsAPI;
-import io.codemc.api.nexus.NexusAPI;
+import io.codemc.api.reposilite.ReposiliteAPI;
 import io.codemc.bot.config.ConfigHandler;
 import io.codemc.bot.utils.APIUtil;
 
@@ -25,17 +25,17 @@ public class MockCodeMCBot extends CodeMCBot {
     }
 
     public void setTestConfig() {
-        // Set Nexus Password
+        // Set the Reposilite manager token secret (see the API's .github/test.sh)
         try {
-            File file = new File("/tmp/admin.password");
+            File file = new File("/tmp/reposilite.secret");
             if (file.exists()) {
-                String password = Files.readString(file.toPath());
-                configHandler.set(password, "nexus", "password");
+                String secret = Files.readString(file.toPath()).trim();
+                configHandler.set(secret, "reposilite", "secret");
             } else {
-                logger.warn("Failed to read Nexus password from file: File does not exist");
+                logger.warn("Failed to read the Reposilite secret from file: File does not exist");
             }
         } catch (IOException e) {
-            logger.error("Failed to read Nexus password from file", e);
+            logger.error("Failed to read the Reposilite secret from file", e);
         }
 
         // Set GitHub Token
@@ -58,7 +58,7 @@ public class MockCodeMCBot extends CodeMCBot {
         if (!JenkinsAPI.existsUser(username)) {
             String password = APIUtil.newPassword();
             APIUtil.createJenkinsJob(null, username, password, job, link, false);
-            APIUtil.createNexus(null, username, password);
+            APIUtil.createRepository(null, username, password);
         } else {
             JenkinsAPI.createJenkinsJob(username, job, link, JenkinsAPI.isFreestyle(link));
         }
@@ -66,6 +66,6 @@ public class MockCodeMCBot extends CodeMCBot {
 
     public void delete(String username) {
         JenkinsAPI.deleteUser(username);
-        NexusAPI.deleteNexus(username);
+        ReposiliteAPI.deleteReposilite(username);
     }
 }

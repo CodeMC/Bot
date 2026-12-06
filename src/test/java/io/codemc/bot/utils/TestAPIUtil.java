@@ -1,7 +1,7 @@
 package io.codemc.bot.utils;
 
 import io.codemc.api.jenkins.JenkinsAPI;
-import io.codemc.api.nexus.NexusAPI;
+import io.codemc.api.reposilite.ReposiliteAPI;
 import io.codemc.bot.MockCodeMCBot;
 import io.codemc.bot.MockJDA;
 import net.dv8tion.jda.api.entities.Member;
@@ -21,7 +21,7 @@ public class TestAPIUtil {
     public static void ping() {
         MockCodeMCBot.INSTANCE.validateConfig();
 
-        assertTrue(NexusAPI.ping());
+        assertTrue(ReposiliteAPI.ping());
         assertTrue(JenkinsAPI.ping());
     }
 
@@ -52,33 +52,33 @@ public class TestAPIUtil {
     }
 
     @Test
-    @DisplayName("Test APIUtil#createNexus")
-    public void testNexus() {
-        String user1 = "TestNexus1";
+    @DisplayName("Test APIUtil#createRepository")
+    public void testRepository() {
+        String user1 = "TestRepository1";
         Member u1 = MockJDA.mockMember(user1);
         String p1 = APIUtil.newPassword();
         InteractionHook h1 = MockJDA.mockInteractionHook(u1, MockJDA.REQUEST_CHANNEL, InteractionType.MODAL_SUBMIT);
 
-        assertTrue(APIUtil.createNexus(h1, user1, p1));
-        assertTrue(NexusAPI.exists(user1));
-        assertNotNull(NexusAPI.getNexusRepository(user1));
+        assertTrue(APIUtil.createRepository(h1, user1, p1));
+        assertTrue(ReposiliteAPI.exists(user1));
+        assertNotNull(ReposiliteAPI.getReposiliteRepository(user1));
 
-        assertTrue(NexusAPI.deleteNexus(user1));
-        assertFalse(NexusAPI.exists(user1));
-        assertNull(NexusAPI.getNexusRepository(user1));
+        assertTrue(ReposiliteAPI.deleteReposilite(user1));
+        assertFalse(ReposiliteAPI.exists(user1));
+        assertNull(ReposiliteAPI.getReposiliteRepository(user1));
 
-        String user2 = "TestNexus2";
+        String user2 = "TestRepository2";
         Member u2 = MockJDA.mockMember(user2);
         String p2 = APIUtil.newPassword();
         InteractionHook h2 = MockJDA.mockInteractionHook(u2, MockJDA.REQUEST_CHANNEL, InteractionType.MODAL_SUBMIT);
 
-        assertTrue(APIUtil.createNexus(h2, user2, p2));
-        assertTrue(NexusAPI.exists(user2));
-        assertNotNull(NexusAPI.getNexusRepository(user2));
+        assertTrue(APIUtil.createRepository(h2, user2, p2));
+        assertTrue(ReposiliteAPI.exists(user2));
+        assertNotNull(ReposiliteAPI.getReposiliteRepository(user2));
 
-        assertTrue(NexusAPI.deleteNexus(user2));
-        assertFalse(NexusAPI.exists(user2));
-        assertNull(NexusAPI.getNexusRepository(user2));
+        assertTrue(ReposiliteAPI.deleteReposilite(user2));
+        assertFalse(ReposiliteAPI.exists(user2));
+        assertNull(ReposiliteAPI.getReposiliteRepository(user2));
     }
 
     @Test
@@ -141,7 +141,7 @@ public class TestAPIUtil {
         InteractionHook h1 = MockJDA.mockInteractionHook(user1, MockJDA.REQUEST_CHANNEL, InteractionType.MODAL_SUBMIT);
 
         String old1 = APIUtil.newPassword();
-        assertTrue(APIUtil.createNexus(h1, u1, old1));
+        assertTrue(APIUtil.createRepository(h1, u1, old1));
         assertTrue(APIUtil.createJenkinsJob(h1, u1, old1, j1, "https://github.com/CodeMC/API", false));
 
         String new1 = APIUtil.newPassword();
@@ -149,14 +149,14 @@ public class TestAPIUtil {
 
         assertTrue(JenkinsAPI.deleteJob(u1, j1));
         assertTrue(JenkinsAPI.deleteUser(u1));
-        assertTrue(NexusAPI.deleteNexus(u1));
+        assertTrue(ReposiliteAPI.deleteReposilite(u1));
 
         String u2 = "TestChangePassword2";
         Member user2 = MockJDA.mockMember(u2);
         InteractionHook h2 = MockJDA.mockInteractionHook(user2, MockJDA.REQUEST_CHANNEL, InteractionType.MODAL_SUBMIT);
 
         String old2 = APIUtil.newPassword();
-        assertTrue(APIUtil.createNexus(h2, u2, old2));
+        assertTrue(APIUtil.createRepository(h2, u2, old2));
 
         String new2 = APIUtil.newPassword();
         APIUtil.changePassword(h2, u2, new2);
@@ -167,7 +167,7 @@ public class TestAPIUtil {
             false
         );
 
-        assertTrue(NexusAPI.deleteNexus(u2));
+        assertTrue(ReposiliteAPI.deleteReposilite(u2));
     }
 
 }

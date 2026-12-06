@@ -3,7 +3,7 @@ package io.codemc.bot.utils;
 import io.codemc.api.database.DatabaseAPI;
 import io.codemc.api.database.Request;
 import io.codemc.api.jenkins.JenkinsAPI;
-import io.codemc.api.nexus.NexusAPI;
+import io.codemc.api.reposilite.ReposiliteAPI;
 import io.codemc.bot.MockCodeMCBot;
 import io.codemc.bot.MockJDA;
 import net.dv8tion.jda.api.entities.Member;
@@ -36,7 +36,7 @@ public class TestApplicationHandler {
 
         assertFalse(CommandUtil.hasRole(member, List.of(AUTHOR.getIdLong())));
         assertFalse(JenkinsAPI.existsUser(username));
-        assertFalse(NexusAPI.exists(username));
+        assertFalse(ReposiliteAPI.exists(username));
         assertNull(DatabaseAPI.getUser(username));
 
         ApplicationHandler.handle(
@@ -53,12 +53,12 @@ public class TestApplicationHandler {
 
         assertTrue(CommandUtil.hasRole(member, List.of(AUTHOR.getIdLong())));
         assertTrue(JenkinsAPI.existsUser(username));
-        assertTrue(NexusAPI.exists(username));
+        assertTrue(ReposiliteAPI.exists(username));
         assertNotNull(DatabaseAPI.getUser(username));
         assertEquals(member.getIdLong(), DatabaseAPI.getUser(username).getDiscord());
 
         assertTrue(JenkinsAPI.deleteUser(username));
-        assertTrue(NexusAPI.deleteNexus(username));
+        assertTrue(ReposiliteAPI.deleteReposilite(username));
         assertEquals(1, DatabaseAPI.removeUser(username));
         assertEquals(1, DatabaseAPI.removeRequest(message.getIdLong()));
     }
@@ -76,7 +76,7 @@ public class TestApplicationHandler {
 
         assertFalse(CommandUtil.hasRole(member, List.of(AUTHOR.getIdLong())));
         assertFalse(JenkinsAPI.existsUser(username));
-        assertFalse(NexusAPI.exists(username));
+        assertFalse(ReposiliteAPI.exists(username));
         assertNull(DatabaseAPI.getUser(username));
 
         ApplicationHandler.handle(
@@ -94,7 +94,7 @@ public class TestApplicationHandler {
 
         assertFalse(CommandUtil.hasRole(member, List.of(AUTHOR.getIdLong())));
         assertFalse(JenkinsAPI.existsUser(username));
-        assertFalse(NexusAPI.exists(username));
+        assertFalse(ReposiliteAPI.exists(username));
         assertNull(DatabaseAPI.getUser(username));
 
         assertEquals(1, DatabaseAPI.removeRequest(message.getIdLong()));

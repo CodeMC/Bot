@@ -2,7 +2,7 @@ package io.codemc.bot.utils;
 
 import io.codemc.api.Generator;
 import io.codemc.api.jenkins.JenkinsAPI;
-import io.codemc.api.nexus.NexusAPI;
+import io.codemc.api.reposilite.ReposiliteAPI;
 import net.dv8tion.jda.api.interactions.InteractionHook;
 
 import java.io.IOException;
@@ -27,19 +27,19 @@ public class APIUtil {
         return Generator.createPassword(PASSWORD_SIZE);
     }
 
-    public static boolean createNexus(InteractionHook hook, String username, String password) {
-        boolean success = NexusAPI.createNexus(username, password);
+    public static boolean createRepository(InteractionHook hook, String username, String password) {
+        boolean success = ReposiliteAPI.createReposilite(username, password);
         if (!success) {
             if (hook != null)
                 CommandUtil.EmbedReply.from(hook)
-                        .error("Failed to create Nexus Repository!")
+                        .error("Failed to create the Maven Repository!")
                         .send();
 
-            LOGGER.error("Failed to create Nexus Repository for {}!", username);
+            LOGGER.error("Failed to create the Maven Repository for {}!", username);
             return false;
         }
 
-        LOGGER.info("Successfully created Nexus Repository for {}!", username);
+        LOGGER.info("Successfully created the Maven Repository for {}!", username);
         return true;
     }
 
@@ -105,13 +105,13 @@ public class APIUtil {
             return false;
         }
 
-        boolean nexusSuccess = NexusAPI.changeNexusPassword(username, newPassword);
-        if (!nexusSuccess) {
+        boolean repositorySuccess = ReposiliteAPI.changeReposilitePassword(username, newPassword);
+        if (!repositorySuccess) {
             CommandUtil.EmbedReply.from(hook)
-                    .error("Failed to change Nexus Password for " + username + "!")
+                    .error("Failed to change the Maven Repository Password for " + username + "!")
                     .send();
 
-            LOGGER.error("Failed to change Nexus Password for {}!", username);
+            LOGGER.error("Failed to change the Maven Repository Password for {}!", username);
             return false;
         }
         return true;

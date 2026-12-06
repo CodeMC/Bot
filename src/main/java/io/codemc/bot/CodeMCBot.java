@@ -23,8 +23,8 @@ import io.codemc.api.CodeMCAPI;
 import io.codemc.api.database.DBConfig;
 import io.codemc.api.jenkins.JenkinsAPI;
 import io.codemc.api.jenkins.JenkinsConfig;
-import io.codemc.api.nexus.NexusAPI;
-import io.codemc.api.nexus.NexusConfig;
+import io.codemc.api.reposilite.ReposiliteAPI;
+import io.codemc.api.reposilite.ReposiliteConfig;
 import io.codemc.bot.commands.*;
 import io.codemc.bot.config.ConfigHandler;
 import io.codemc.bot.listeners.ButtonListener;
@@ -127,10 +127,10 @@ public class CodeMCBot{
                 configHandler.getString("jenkins", "username"),
                 configHandler.getString("jenkins", "token")
         );
-        NexusConfig nexus = new NexusConfig(
-                configHandler.getString("nexus", "url"),
-                configHandler.getString("nexus", "username"),
-                configHandler.getString("nexus", "password")
+        ReposiliteConfig reposilite = new ReposiliteConfig(
+                configHandler.getString("reposilite", "url"),
+                configHandler.getString("reposilite", "token"),
+                configHandler.getString("reposilite", "secret")
         );
 
         String dbService = configHandler.getString("database", "service");
@@ -142,7 +142,7 @@ public class CodeMCBot{
                 configHandler.getString("database", "password")
         );
 
-        CodeMCAPI.initialize(jenkins, nexus, db);
+        CodeMCAPI.initialize(jenkins, reposilite, db);
         logger.info("Connected to the database at {}:{}", dbHost, dbPort);
 
         boolean jenkinsPing = JenkinsAPI.ping();
@@ -153,13 +153,13 @@ public class CodeMCBot{
         }
         logger.info("Connected to Jenkins at {}", jenkins.getUrl());
 
-        boolean nexusPing = NexusAPI.ping();
-        if (!nexusPing) {
-            logger.error("Failed to connect to Nexus at '{}'!", nexus.getUrl());
+        boolean reposilitePing = ReposiliteAPI.ping();
+        if (!reposilitePing) {
+            logger.error("Failed to connect to Reposilite at '{}'!", reposilite.getUrl());
             System.exit(1);
             return;
         }
-        logger.info("Connected to Nexus at {}", nexus.getUrl());
+        logger.info("Connected to Reposilite at {}", reposilite.getUrl());
 
         APIUtil.GITHUB_API_TOKEN = configHandler.getString("github");
         if (APIUtil.GITHUB_API_TOKEN.isEmpty())

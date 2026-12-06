@@ -67,10 +67,10 @@
     "username": "admin",
     "token": "00000000000000000000000000000000"
   },
-  "nexus": {
-    "url": "http://localhost:8081",
-    "username": "admin",
-    "password": "unset"
+  "reposilite": {
+    "url": "http://localhost:8082",
+    "token": "admin",
+    "secret": "unset"
   },
   "database": {
     "service": "mariadb",

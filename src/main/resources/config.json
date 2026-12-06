@@ -33,10 +33,10 @@
     "username": "",
     "token": ""
   },
-  "nexus": {
+  "reposilite": {
     "url": "",
-    "username": "",
-    "password": ""
+    "token": "",
+    "secret": ""
   },
   "database": {
     "service": "",

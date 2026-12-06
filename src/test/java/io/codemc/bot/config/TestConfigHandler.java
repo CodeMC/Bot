@@ -23,7 +23,7 @@ public class TestConfigHandler {
         assertEquals("localhost", handler.getString("database", "host"));
         assertEquals("admin", handler.getString("database", "username"));
 
-        assertNotEquals("unset", handler.getString("nexus", "password"));
+        assertNotEquals("unset", handler.getString("reposilite", "secret"));
     }
 
     @Test

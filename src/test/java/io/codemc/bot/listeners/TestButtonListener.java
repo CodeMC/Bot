@@ -2,7 +2,7 @@ package io.codemc.bot.listeners;
 
 import io.codemc.api.database.DatabaseAPI;
 import io.codemc.api.jenkins.JenkinsAPI;
-import io.codemc.api.nexus.NexusAPI;
+import io.codemc.api.reposilite.ReposiliteAPI;
 import io.codemc.bot.MockCodeMCBot;
 import io.codemc.bot.MockJDA;
 import io.codemc.bot.utils.CommandUtil;
@@ -43,24 +43,24 @@ public class TestButtonListener {
         DatabaseAPI.createRequest(message.getIdLong(), member.getIdLong(), username, "Job");
 
         JenkinsAPI.deleteUser(username);
-        NexusAPI.deleteNexus(username);
+        ReposiliteAPI.deleteReposilite(username);
         DatabaseAPI.removeUser(username);
 
         assertFalse(CommandUtil.hasRole(member, List.of(AUTHOR.getIdLong())));
         assertFalse(JenkinsAPI.existsUser(username));
-        assertFalse(NexusAPI.exists(username));
+        assertFalse(ReposiliteAPI.exists(username));
         assertNull(DatabaseAPI.getUser(username));
 
         MockJDA.assertButtonInteractionEvent(listener, message, Button.success("application:accept:" + username + ":Job", "Accept"), (MessageEmbed[]) null);
 
         assertTrue(CommandUtil.hasRole(member, List.of(AUTHOR.getIdLong())));
         assertTrue(JenkinsAPI.existsUser(username));
-        assertTrue(NexusAPI.exists(username));
+        assertTrue(ReposiliteAPI.exists(username));
         assertNotNull(DatabaseAPI.getUser(username));
         assertEquals(member.getIdLong(), DatabaseAPI.getUser(username).getDiscord());
 
         assertTrue(JenkinsAPI.deleteUser(username));
-        assertTrue(NexusAPI.deleteNexus(username));
+        assertTrue(ReposiliteAPI.deleteReposilite(username));
         assertEquals(1, DatabaseAPI.removeUser(username));
         assertEquals(1, DatabaseAPI.removeRequest(message.getIdLong()));
     }
@@ -76,18 +76,18 @@ public class TestButtonListener {
         DatabaseAPI.createRequest(message.getIdLong(), member.getIdLong(), username, "Job");
 
         JenkinsAPI.deleteUser(username);
-        NexusAPI.deleteNexus(username);
+        ReposiliteAPI.deleteReposilite(username);
         DatabaseAPI.removeUser(username);
 
         assertFalse(CommandUtil.hasRole(member, List.of(AUTHOR.getIdLong())));
         assertFalse(JenkinsAPI.existsUser(username));
-        assertFalse(NexusAPI.exists(username));
+        assertFalse(ReposiliteAPI.exists(username));
 
         MockJDA.assertButtonInteractionEvent(listener, message, Button.danger("application:deny:" + username + ":Job", "Deny"), (MessageEmbed[]) null);
 
         assertFalse(CommandUtil.hasRole(member, List.of(AUTHOR.getIdLong())));
         assertFalse(JenkinsAPI.existsUser(username));
-        assertFalse(NexusAPI.exists(username));
+        assertFalse(ReposiliteAPI.exists(username));
         assertEquals(1, DatabaseAPI.removeRequest(message.getIdLong()));
     }
 
